@@ -4,7 +4,8 @@ Stack: container **caddy** (reverse proxy + HTTPS otomatis via Let's Encrypt, po
 
 ## 1. Prasyarat VPS
 
-- Ubuntu 22.04/24.04, RAM ≥ 2 GB, disk ≥ 20 GB
+- Ubuntu 22.04/24.04, disk ≥ 20 GB
+- **RAM: disarankan 2 GB.** Minimum 1 GB **hanya jika** memakai swap (lihat di bawah) — build image butuh memori lebih besar dari runtime.
 - Docker + Compose plugin
 - Public IP VPS + port 80 & 443 terbuka di firewall
 - Domain yang mengarah (A record) ke IP VPS
@@ -20,6 +21,21 @@ Buka port (jika pakai ufw):
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 ```
+
+### VPS 1 GB RAM — WAJIB tambah swap
+
+Tanpa swap, build (`npm` + `vite` + `composer`) dan MySQL bisa OOM. Tambah 2 GB swap:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h   # pastikan Swap: 2.0Gi
+```
+
+Stack sudah dikonfigurasi hemat memori untuk 1 GB: MySQL buffer pool 128 MB, php-fpm maksimal 3 worker, opcache 64 MB, JIT off. Runtime aman; **build tetap berat** — build bisa memakan 5–10 menit dan swap aktif.
 
 ## 2. Ambil kode
 
@@ -83,6 +99,8 @@ docker compose build
 ```
 
 Tahap build: `node` mengompilasi aset Vite (`public/build`), lalu `php:8.4-fpm` + nginx + composer install production.
+
+> Di VPS 1 GB: pastikan swap aktif sebelum build. Bila build gagal dengan `signal: killed` / exit 137, itu OOM — tambah swap lalu ulangi. Alternatif: build image di mesin lokal lalu `docker save`/`docker load` ke VPS.
 
 ## 5. Jalankan & inisialisasi
 
@@ -169,6 +187,8 @@ docker compose exec app php artisan orders:reconcile   # reconcile status pengir
 | Aset/CSS lama | cache build | `docker compose build --no-cache`, `php artisan view:clear` |
 | Queue tidak jalan | worker mati | `docker compose restart app` (supervisor auto-restart) |
 | Domain / HTTPS gagal | port 80/443 tertutup, DNS salah, atau A record belum propagasi | `sudo ufw allow 80/tcp; sudo ufw allow 443/tcp`; cek A record; `docker compose logs caddy` |
+| Build mati `exit 137` / `signal: killed` | OOM (RAM 1 GB tanpa swap) | Tambah swap 2 GB (lihat langkah 1), build ulang |
+| Container `db` restart terus | MySQL kehabisan memori | Pastikan `docker/mysql.cnf` ter-mount; kurangi `innodb_buffer_pool_size` |
 
 ## Catatan
 

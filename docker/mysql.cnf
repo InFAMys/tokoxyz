@@ -1,0 +1,11 @@
+[mysqld]
+# Low-memory profile for 1 GB RAM VPS
+innodb_buffer_pool_size=128M
+innodb_log_buffer_size=8M
+innodb_flush_method=O_DIRECT
+key_buffer_size=16M
+max_connections=30
+table_open_cache=64
+tmp_table_size=16M
+max_heap_table_size=16M
+performance_schema=OFF
