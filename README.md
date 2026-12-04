@@ -1,12 +1,15 @@
 # Toko XYZ — Deployment Guide
 
-Laravel 13 e-commerce app. Deploy on a Docker host (Ubuntu VM) behind Nginx Proxy Manager, reached publicly through Cloudflare Tunnel (CGNAT-safe, outbound-only).
+Laravel 13 e-commerce app. Deploy on a VPS with a public IP using Docker. No reverse proxy or tunnel required — the `app` container binds directly to host port 80.
 
 ## Architecture
 
 ```
-Browser → Cloudflare edge (SSL) → cloudflared (bare-metal on VM) → NPM (:8080) → app:8321 → php-fpm/nginx
-                                                                                         → MySQL (db container)
+Browser → http://<PUBLIC_IP> (or domain) → app container (:80 host → :8321 nginx)
+                                              ├─ php-fpm
+                                              ├─ scheduler (schedule:work)
+                                              ├─ queue (queue:work)
+                                              └─ MySQL (db container)
 ```
 
 - `app` container runs nginx + php-fpm + scheduler + queue via supervisor (single unit).
@@ -16,37 +19,40 @@ Browser → Cloudflare edge (SSL) → cloudflared (bare-metal on VM) → NPM (:8
 
 ## Prerequisites
 
-- Docker + Compose on the target VM
-- Nginx Proxy Manager running (external network `nginx-proxy-manager_default`)
-- cloudflared installed on the VM (bare-metal, not docker)
+- Docker + Compose on the VPS
+- Public IP + port 80 open in firewall
 - Real Midtrans live keys, SMTP, Klikresi keys for production
 
 ## Deploy
 
 ```bash
-git clone <repo> ~/DockerApps/tokoxyz && cd ~/DockerApps/tokoxyz
-cp .env.example .env && vim .env
-docker compose up -d --build
+git clone <repo> /var/www/tokoxyz && cd /var/www/tokoxyz
+cp .env.production.example .env && vim .env   # fill <...> placeholders
+docker compose build
+docker compose up -d
 docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate --force
-docker compose exec app php artisan optimize storage:link
 docker compose logs -f app
 ```
 
 ### `.env` (production values)
 
+Use `.env.production.example` as the base. Key values:
+
 ```ini
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://tokoxyz.infmys.my.id
+APP_URL=https://toko.infmys.my.id
 DB_HOST=db
+DB_PORT=3306
 DB_DATABASE=tokoxyz
-DB_USERNAME=toko
+DB_USERNAME=tokoxyz
 DB_PASSWORD=<set>
 DB_ROOT_PASSWORD=<set>
 SESSION_DRIVER=database
 QUEUE_CONNECTION=database
 CACHE_STORE=database
+FILESYSTEM_DISK=public
 MIDTRANS_IS_PRODUCTION=true
 MIDTRANS_SERVER_KEY=<live>
 MIDTRANS_CLIENT_KEY=<live>
@@ -55,24 +61,29 @@ MAIL_HOST=<smtp>
 MAIL_FROM_ADDRESS=<email>
 KLIKRESI_KEY=<live>
 KLIKRESI_ORIGIN=<live>
-KLIKRESI_COURIER=<live>
+KLIKRESI_COURIER=jnt
+TURNSTILE_SITE_KEY=0x4AAAAAAGfjiFMvHaLegg4d
+TURNSTILE_SECRET=<cloudflare_secret>
+TURNSTILE_HOSTNAMES=toko.infmys.my.id
 ```
 
-## Nginx Proxy Manager
+## Domain (DNS)
 
-1. Add Proxy Host.
-2. Domain: `tokoxyz.infmys.my.id`, scheme `http`, forward host `app`, forward port `8321`.
-3. No internal SSL (Cloudflare edge terminates TLS).
+- Create an **A record**: `toko.infmys.my.id` → `<PUBLIC_IP>`.
+- Verify: `curl -I http://toko.infmys.my.id`
+- Update `APP_URL` to match the scheme you actually serve.
 
-## Cloudflare Tunnel
+### HTTPS (optional)
 
-cloudflared runs on the VM (not in docker). Add ingress route:
+Port 80 is bound by the container. To serve HTTPS, put **Caddy** (or certbot) in front:
 
 ```
-tokoxyz.infmys.my.id -> http://127.0.0.1:8080
+toko.infmys.my.id {
+    reverse_proxy 127.0.0.1:8080
+}
 ```
 
-(NPM published on host port 8080.)
+Change the compose port mapping to `"127.0.0.1:8080:8321"` so Caddy owns 80/443. Caddy auto-provisions Let's Encrypt certificates.
 
 ## Verify
 
@@ -81,6 +92,7 @@ docker compose ps
 docker compose exec app php artisan schedule:list    # 0 * * * * orders:reconcile
 docker compose exec app php artisan about            # confirms env + DB
 docker compose logs -f app
+curl -I http://localhost
 ```
 
 Then run a live payment flow end-to-end.
@@ -89,15 +101,17 @@ Then run a live payment flow end-to-end.
 
 - **Midtrans payments fail / refunds stuck** — check live keys and that the Midtrans refund feature is activated on the account (QRIS API refunds return 412 until enabled). App flags failures via `refund_failed_at` instead of falsely marking refunded.
 - **Images not loading** — ensure `storage:link` ran and the bind mount is in place.
-- **Frontend not reflecting changes** — rebuild image (`docker compose up -d --build`) since assets are compiled at build time.
-- **Can't reach app from NPM** — confirm app is on the external `nginx-proxy-manager_default` network and forward port `8321` matches `docker/nginx.conf`.
+- **Frontend not reflecting changes** — rebuild image (`docker compose build`) since assets are compiled at build time.
+- **Domain unreachable** — open port 80 (`sudo ufw allow 80/tcp`) and confirm the A record points to the public IP.
+- **App 500, `SQLSTATE connection refused`** — `DB_HOST` must be `db` and `DB_PORT=3306`.
 
 ## Update / rebuild
 
 ```bash
-cd ~/DockerApps/tokoxyz
+cd /var/www/tokoxyz
 git pull
-docker compose up -d --build
+docker compose build
+docker compose up -d
 docker compose exec app php artisan migrate --force
 docker compose exec app php artisan optimize
 ```

@@ -1,25 +1,23 @@
 # Deploy Toko XYZ ke VPS dengan Docker
 
-Stack: satu container **app** (nginx + php-fpm + queue worker + scheduler via supervisor) + satu container **db** (MySQL 8.4). Nginx app listen di port **8321**, diekspos ke publik lewat Nginx Proxy Manager (network eksternal `nginx-proxy-manager_default`).
+Stack: satu container **app** (nginx + php-fpm + queue worker + scheduler via supervisor) + satu container **db** (MySQL 8.4). Nginx app listen di port **8321** di dalam container, dipetakan ke port **80** host (`ports: "80:8321"`) — langsung dapat diakses lewat public IP VPS, tanpa reverse proxy.
 
 ## 1. Prasyarat VPS
 
 - Ubuntu 22.04/24.04, RAM ≥ 2 GB, disk ≥ 20 GB
 - Docker + Compose plugin
-- (Disarankan) Nginx Proxy Manager untuk HTTPS otomatis
+- Public IP VPS + port 80 terbuka di firewall
 
 ```bash
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER && newgrp docker
 ```
 
-Pastikan network proxy ada (dipakai `docker-compose.yml`):
+Buka port 80 (jika pakai ufw):
 
 ```bash
-docker network create nginx-proxy-manager_default 2>/dev/null || true
+sudo ufw allow 80/tcp
 ```
-
-> Jika tidak memakai Nginx Proxy Manager, hapus baris `proxynet` dari `docker-compose.yml` dan publish port `8321` di service `app` (`ports: ["8321:8321"]`).
 
 ## 2. Ambil kode
 
@@ -99,18 +97,34 @@ Cek status:
 ```bash
 docker compose ps
 docker compose logs -f app
-curl -I http://127.0.0.1:8321
+curl -I http://localhost
 ```
 
-## 6. Domain + HTTPS (Nginx Proxy Manager)
+## 6. Domain (DNS ke public IP)
 
-Di UI NPM → **Proxy Hosts → Add**:
+Arahkan domain ke IP VPS:
 
-- Domain: `toko.infmys.my.id`
-- Scheme: `http`, Forward Hostname: `app`, Forward Port: `8321`
-- Centang **Block Common Exploits**, lalu tab SSL → **Request new certificate**
+- Buat **A record**: `toko.infmys.my.id` → `<PUBLIC_IP_VPS>`
+- Tunggu propagasi DNS, lalu cek: `curl -I http://toko.infmys.my.id`
+- Pastikan `APP_URL` di `.env` sudah `https://toko.infmys.my.id` (atau `http://` bila belum pasang TLS), lalu `docker compose exec app php artisan config:cache`
 
-Setelah domain aktif, pastikan `APP_URL` di `.env` sudah `https://...` lalu `docker compose exec app php artisan config:cache`.
+### HTTPS (opsional, disarankan)
+
+Karena port 80 sudah dipakai container, gunakan **Caddy** atau **certbot standalone** untuk TLS. Contoh cepat dengan Caddy sebagai reverse proxy host:
+
+```bash
+sudo apt install -y caddy
+```
+
+`/etc/caddy/Caddyfile`:
+
+```
+toko.infmys.my.id {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Lalu ubah mapping port app ke `127.0.0.1:8080` di `docker-compose.yml` (`ports: "127.0.0.1:8080:8321"`) agar Caddy yang menangani 80/443. Caddy otomatis menerbitkan sertifikat Let's Encrypt.
 
 ## 7. Update (deploy versi baru)
 
@@ -155,10 +169,10 @@ docker compose exec app php artisan orders:reconcile   # reconcile status pengir
 | Gambar upload tidak tampil | storage link / volume | `php artisan storage:link`; volume `./storage/app/public` wajib |
 | Aset/CSS lama | cache build | `docker compose build --no-cache`, `php artisan view:clear` |
 | Queue tidak jalan | worker mati | `docker compose restart app` (supervisor auto-restart) |
-| 502 dari NPM | port salah | Forward ke `app:8321` |
+| Domain tidak bisa diakses | port 80 tertutup / DNS salah | `sudo ufw allow 80/tcp`; cek A record ke public IP |
 
 ## Catatan
 
 - `entrypoint.sh` otomatis: storage:link, `config:cache`, `route:cache`, `view:cache`, lalu menjalankan supervisor (nginx + php-fpm + scheduler `schedule:work` + `queue:work`).
-- Jangan ubah `docker/nginx.conf` port kecuali juga menyesuaikan Forward Port di NPM.
+- Container app dipetakan ke port **80** host. Untuk HTTPS, lihat bagian Caddy di langkah 6.
 - `.env` di-mount ke container; jangan commit `.env` ke git.
