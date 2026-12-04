@@ -1,18 +1,18 @@
 # Toko XYZ — Deployment Guide
 
-Laravel 13 e-commerce app. Deploy on a VPS with a public IP using Docker. No reverse proxy or tunnel required — the `app` container binds directly to host port 80.
+Laravel 13 e-commerce app. Deploy on a VPS with a public IP using Docker. Caddy provides automatic HTTPS (Let's Encrypt) in front of the app.
 
 ## Architecture
 
 ```
-Browser → http://<PUBLIC_IP> (or domain) → app container (:80 host → :8321 nginx)
-                                              ├─ php-fpm
-                                              ├─ scheduler (schedule:work)
-                                              ├─ queue (queue:work)
-                                              └─ MySQL (db container)
+Browser → https://<domain> → Caddy (80/443, auto TLS) → app:8321 → php-fpm/nginx
+                                                                   ├─ scheduler (schedule:work)
+                                                                   ├─ queue (queue:work)
+                                                                   └─ MySQL (db container)
 ```
 
-- `app` container runs nginx + php-fpm + scheduler + queue via supervisor (single unit).
+- `caddy` container: reverse proxy + automatic Let's Encrypt certificates (ports 80/443).
+- `app` container: nginx + php-fpm + scheduler + queue via supervisor (internal :8321).
 - `db` = mysql:8.4, persisted in named volume `dbdata`.
 - App storage (uploads) persisted via bind mount `./storage/app/public`.
 - Auto-refund scheduler (`orders:reconcile`) runs hourly via `schedule:work` — **required**, no cron needed.
@@ -20,7 +20,8 @@ Browser → http://<PUBLIC_IP> (or domain) → app container (:80 host → :8321
 ## Prerequisites
 
 - Docker + Compose on the VPS
-- Public IP + port 80 open in firewall
+- Public IP + ports 80 & 443 open in firewall
+- Domain pointing (A record) to the VPS IP
 - Real Midtrans live keys, SMTP, Klikresi keys for production
 
 ## Deploy
@@ -65,25 +66,19 @@ KLIKRESI_COURIER=jnt
 TURNSTILE_SITE_KEY=0x4AAAAAAGfjiFMvHaLegg4d
 TURNSTILE_SECRET=<cloudflare_secret>
 TURNSTILE_HOSTNAMES=toko.infmys.my.id
+APP_DOMAIN=toko.infmys.my.id
+ACME_EMAIL=admin@toko.infmys.my.id
 ```
 
-## Domain (DNS)
+## Domain + HTTPS (Caddy)
 
 - Create an **A record**: `toko.infmys.my.id` → `<PUBLIC_IP>`.
-- Verify: `curl -I http://toko.infmys.my.id`
-- Update `APP_URL` to match the scheme you actually serve.
+- Open ports 80 & 443: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`.
+- Set `APP_DOMAIN` + `ACME_EMAIL` in `.env`, then `docker compose up -d`.
+- Caddy automatically obtains & renews the Let's Encrypt certificate (stored in `caddydata` volume).
+- Verify: `docker compose logs -f caddy` → "certificate obtained successfully"; `curl -I https://toko.infmys.my.id`.
 
-### HTTPS (optional)
-
-Port 80 is bound by the container. To serve HTTPS, put **Caddy** (or certbot) in front:
-
-```
-toko.infmys.my.id {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-Change the compose port mapping to `"127.0.0.1:8080:8321"` so Caddy owns 80/443. Caddy auto-provisions Let's Encrypt certificates.
+> Let's Encrypt requires the domain to resolve to the VPS and ports 80/443 to be publicly reachable. For testing without a real domain, switch Caddy to `tls internal` (self-signed) in `docker/Caddyfile`.
 
 ## Verify
 
@@ -92,7 +87,7 @@ docker compose ps
 docker compose exec app php artisan schedule:list    # 0 * * * * orders:reconcile
 docker compose exec app php artisan about            # confirms env + DB
 docker compose logs -f app
-curl -I http://localhost
+curl -I https://toko.infmys.my.id
 ```
 
 Then run a live payment flow end-to-end.
@@ -102,7 +97,7 @@ Then run a live payment flow end-to-end.
 - **Midtrans payments fail / refunds stuck** — check live keys and that the Midtrans refund feature is activated on the account (QRIS API refunds return 412 until enabled). App flags failures via `refund_failed_at` instead of falsely marking refunded.
 - **Images not loading** — ensure `storage:link` ran and the bind mount is in place.
 - **Frontend not reflecting changes** — rebuild image (`docker compose build`) since assets are compiled at build time.
-- **Domain unreachable** — open port 80 (`sudo ufw allow 80/tcp`) and confirm the A record points to the public IP.
+- **Domain unreachable / no HTTPS** — open ports 80 & 443 (`sudo ufw allow 80/tcp; sudo ufw allow 443/tcp`), confirm the A record points to the public IP, and check `docker compose logs caddy`.
 - **App 500, `SQLSTATE connection refused`** — `DB_HOST` must be `db` and `DB_PORT=3306`.
 
 ## Update / rebuild

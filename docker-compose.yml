@@ -1,10 +1,28 @@
 services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-toko.infmys.my.id}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@toko.infmys.my.id}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      - app
+    networks:
+      - appnet
+
   app:
     build: .
     restart: unless-stopped
     env_file: .env
-    ports:
-      - "80:8321"
+    expose:
+      - "8321"
     volumes:
       - ./.env:/var/www/.env
       - ./storage/app/public:/var/www/storage/app/public
@@ -34,6 +52,8 @@ services:
 
 volumes:
   dbdata:
+  caddydata:
+  caddyconfig:
 
 networks:
   appnet:

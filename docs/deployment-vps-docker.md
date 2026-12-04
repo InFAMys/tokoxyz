@@ -1,22 +1,24 @@
 # Deploy Toko XYZ ke VPS dengan Docker
 
-Stack: satu container **app** (nginx + php-fpm + queue worker + scheduler via supervisor) + satu container **db** (MySQL 8.4). Nginx app listen di port **8321** di dalam container, dipetakan ke port **80** host (`ports: "80:8321"`) — langsung dapat diakses lewat public IP VPS, tanpa reverse proxy.
+Stack: container **caddy** (reverse proxy + HTTPS otomatis via Let's Encrypt, port 80/443), container **app** (nginx + php-fpm + queue worker + scheduler via supervisor), dan container **db** (MySQL 8.4). Caddy meneruskan trafik ke `app:8321` (internal).
 
 ## 1. Prasyarat VPS
 
 - Ubuntu 22.04/24.04, RAM ≥ 2 GB, disk ≥ 20 GB
 - Docker + Compose plugin
-- Public IP VPS + port 80 terbuka di firewall
+- Public IP VPS + port 80 & 443 terbuka di firewall
+- Domain yang mengarah (A record) ke IP VPS
 
 ```bash
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER && newgrp docker
 ```
 
-Buka port 80 (jika pakai ufw):
+Buka port (jika pakai ufw):
 
 ```bash
 sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 ```
 
 ## 2. Ambil kode
@@ -97,34 +99,31 @@ Cek status:
 ```bash
 docker compose ps
 docker compose logs -f app
-curl -I http://localhost
+docker compose logs -f caddy
+curl -I https://toko.infmys.my.id
 ```
 
-## 6. Domain (DNS ke public IP)
+## 6. Domain + HTTPS otomatis (Caddy)
 
-Arahkan domain ke IP VPS:
+Stack sudah menyertakan container **Caddy** yang menerbitkan & memperbarui sertifikat Let's Encrypt secara otomatis. Cukup:
 
-- Buat **A record**: `toko.infmys.my.id` → `<PUBLIC_IP_VPS>`
-- Tunggu propagasi DNS, lalu cek: `curl -I http://toko.infmys.my.id`
-- Pastikan `APP_URL` di `.env` sudah `https://toko.infmys.my.id` (atau `http://` bila belum pasang TLS), lalu `docker compose exec app php artisan config:cache`
+- Buat **A record**: `toko.infmys.my.id` → `<PUBLIC_IP_VPS>` (tunggu propagasi DNS)
+- Set di `.env`:
+  ```dotenv
+  APP_DOMAIN=toko.infmys.my.id
+  ACME_EMAIL=admin@toko.infmys.my.id   # email notifikasi Let's Encrypt
+  APP_URL=https://toko.infmys.my.id
+  ```
+- Buka port 80 + 443 di firewall (lihat langkah 1)
+- Restart stack agar Caddy membaca env:
+  ```bash
+  docker compose up -d
+  docker compose logs -f caddy   # tunggu "certificate obtained successfully"
+  ```
 
-### HTTPS (opsional, disarankan)
+Caddy listen di port **80/443** host dan meneruskan ke `app:8321` (internal). Sertifikat disimpan di volume `caddydata`, tidak hilang saat rebuild.
 
-Karena port 80 sudah dipakai container, gunakan **Caddy** atau **certbot standalone** untuk TLS. Contoh cepat dengan Caddy sebagai reverse proxy host:
-
-```bash
-sudo apt install -y caddy
-```
-
-`/etc/caddy/Caddyfile`:
-
-```
-toko.infmys.my.id {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-Lalu ubah mapping port app ke `127.0.0.1:8080` di `docker-compose.yml` (`ports: "127.0.0.1:8080:8321"`) agar Caddy yang menangani 80/443. Caddy otomatis menerbitkan sertifikat Let's Encrypt.
+> Syarat Let's Encrypt: domain **harus** sudah mengarah ke IP VPS dan port 80/443 dapat diakses publik. Untuk uji tanpa domain asli, jalankan Caddy dengan `tls internal` (self-signed) — edit `docker/Caddyfile`.
 
 ## 7. Update (deploy versi baru)
 
@@ -169,10 +168,10 @@ docker compose exec app php artisan orders:reconcile   # reconcile status pengir
 | Gambar upload tidak tampil | storage link / volume | `php artisan storage:link`; volume `./storage/app/public` wajib |
 | Aset/CSS lama | cache build | `docker compose build --no-cache`, `php artisan view:clear` |
 | Queue tidak jalan | worker mati | `docker compose restart app` (supervisor auto-restart) |
-| Domain tidak bisa diakses | port 80 tertutup / DNS salah | `sudo ufw allow 80/tcp`; cek A record ke public IP |
+| Domain / HTTPS gagal | port 80/443 tertutup, DNS salah, atau A record belum propagasi | `sudo ufw allow 80/tcp; sudo ufw allow 443/tcp`; cek A record; `docker compose logs caddy` |
 
 ## Catatan
 
 - `entrypoint.sh` otomatis: storage:link, `config:cache`, `route:cache`, `view:cache`, lalu menjalankan supervisor (nginx + php-fpm + scheduler `schedule:work` + `queue:work`).
-- Container app dipetakan ke port **80** host. Untuk HTTPS, lihat bagian Caddy di langkah 6.
+- Container **caddy** memegang port **80/443** host dan meneruskan ke `app:8321` (internal). Sertifikat HTTPS diurus Caddy (Let's Encrypt).
 - `.env` di-mount ke container; jangan commit `.env` ke git.

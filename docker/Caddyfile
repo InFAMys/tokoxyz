@@ -1,0 +1,8 @@
+{
+	email {$ACME_EMAIL:admin@toko.infmys.my.id}
+}
+
+{$APP_DOMAIN:toko.infmys.my.id} {
+	encode gzip zstd
+	reverse_proxy app:8321
+}

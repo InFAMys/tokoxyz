@@ -17,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // login, /employee/... to the employee login, everything else to
         // the customer login. This replaces the single default 'login'
         // redirect since we now have 3 separate guards/login pages.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR
+            | Request::HEADER_X_FORWARDED_HOST
+            | Request::HEADER_X_FORWARDED_PORT
+            | Request::HEADER_X_FORWARDED_PROTO);
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('owner') || $request->is('owner/*')) {
                 return route('owner.login');
