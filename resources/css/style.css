@@ -1570,13 +1570,8 @@ input[type="number"] {
     transition: width linear;
 }
 
-/* Cloudflare Turnstile — centered + rounded like .btn-pink */
+/* Cloudflare Turnstile — centered */
 .cf-turnstile {
     display: flex;
     justify-content: center;
-}
-.cf-turnstile > div,
-.cf-turnstile iframe {
-    border-radius: 25px !important;
-    overflow: hidden;
 }
