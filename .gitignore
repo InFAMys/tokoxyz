@@ -46,3 +46,8 @@ desktop.ini
 *.temp
 *.dump
 *.sql.gz
+
+# DB exports (contain real data — never commit)
+tokoxyz-db-export-*.sql
+*.dump
+*.sql.gz
