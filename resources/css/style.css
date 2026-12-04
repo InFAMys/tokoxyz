@@ -1569,3 +1569,14 @@ input[type="number"] {
     background: rgba(255, 255, 255, 0.75);
     transition: width linear;
 }
+
+/* Cloudflare Turnstile — centered + rounded like .btn-pink */
+.cf-turnstile {
+    display: flex;
+    justify-content: center;
+}
+.cf-turnstile > div,
+.cf-turnstile iframe {
+    border-radius: 25px !important;
+    overflow: hidden;
+}
