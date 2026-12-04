@@ -30,6 +30,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
-        View::share('namaToko', Pengaturan::nilai('nama_toko') ?: 'Toko XYZ');
+        try {
+            $namaToko = Pengaturan::nilai('nama_toko') ?: 'Toko XYZ';
+        } catch (\Throwable) {
+            $namaToko = 'Toko XYZ';
+        }
+
+        View::share('namaToko', $namaToko);
     }
 }
