@@ -30,11 +30,11 @@ git clone <REPO_URL> .
 
 ## 3. Konfigurasi `.env` (WAJIB disesuaikan untuk Docker)
 
-Salin lalu edit. Nilai **berbeda** dari dev lokal:
+Gunakan template siap-pakai `.env.production.example` (sudah berisi semua nilai Docker yang benar). Isi placeholder `<...>`:
 
 ```bash
-cp .env.example .env
-nano .env
+cp .env.production.example .env
+nano .env   # isi <password_db>, <password_root_mysql>, <secret_key_cloudflare>, kunci Midtrans/Klikresi
 ```
 
 ```dotenv
