@@ -168,6 +168,8 @@ cat backup-2026-12-04.sql | docker compose exec -T db \
   sh -c 'exec mysql -u root -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
 ```
 
+> **Migrasi DB + gambar dari lokal ke VPS** (termasuk cara transfer pakai rsync / scp / tar): lihat [docs/migrasi-db-dan-gambar.md](migrasi-db-dan-gambar.md).
+
 ## 9. Perintah rutin
 
 ```bash
