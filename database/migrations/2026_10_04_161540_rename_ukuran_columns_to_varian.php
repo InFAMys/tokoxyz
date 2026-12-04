@@ -8,13 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('keranjang', function (Blueprint $table) {
-            $table->dropForeign('keranjang_id_ukuran_foreign');
-        });
+        $dropFkOn = function (string $table, string $column): void {
+            $fk = collect(Schema::getForeignKeys($table))
+                ->first(fn ($key) => in_array($column, $key['columns'], true));
 
-        Schema::table('detail_pesanan', function (Blueprint $table) {
-            $table->dropForeign('checkout_items_id_ukuran_foreign');
-        });
+            if ($fk) {
+                Schema::table($table, fn (Blueprint $t) => $t->dropForeign($fk['name']));
+            }
+        };
+
+        $dropFkOn('keranjang', 'id_ukuran');
+        $dropFkOn('detail_pesanan', 'id_ukuran');
 
         Schema::table('varians', function (Blueprint $table) {
             $table->renameColumn('id_ukuran', 'id_varian');
