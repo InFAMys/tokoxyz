@@ -19,6 +19,12 @@ class Turnstile implements ValidationRule
         $hostnames = (array) config('services.turnstile.hostnames', []);
 
         if ($secret === '') {
+            if (app()->environment('local', 'testing')) {
+                return;
+            }
+
+            $fail('Verifikasi keamanan belum dikonfigurasi. Hubungi administrator.');
+
             return;
         }
 
