@@ -43,6 +43,17 @@
                     <input id="password" name="password" type="password" class="form-control form-control-pink"
                         placeholder="Masukkan password" required />
                 </div>
+                @if (config('services.turnstile.site_key'))
+                    <div class="cf-turnstile mb-3" data-sitekey="{{ config('services.turnstile.site_key') }}"
+                        data-action="login"></div>
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                @endif
+                @error('cf-turnstile-response')
+                    <div class="alert alert-danger alert-dismissible text-danger" role="alert">
+                        {{ $message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                @enderror
                 <button class="btn btn-pink w-100" type="submit">
                     <i class="fa-solid fa-arrow-right-to-bracket"></i> LOGIN
                 </button>

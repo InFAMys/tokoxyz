@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Diskon;
 use App\Notifications\DiscountAvailable;
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -20,6 +21,10 @@ class CustomerAuthController extends Controller
 
     public function login(Request $request)
     {
+        $request->validate([
+            'cf-turnstile-response' => [new Turnstile('login', $request->ip())],
+        ]);
+
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
@@ -43,6 +48,10 @@ class CustomerAuthController extends Controller
 
     public function register(Request $request)
     {
+        $request->validate([
+            'cf-turnstile-response' => [new Turnstile('register', $request->ip())],
+        ]);
+
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:64'],
             'username' => [

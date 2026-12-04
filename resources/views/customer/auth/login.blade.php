@@ -39,6 +39,17 @@
                     <label for="remember" class="form-label-rememberme">Tetap Masuk?</label>
 
                 </div>
+                @if (config('services.turnstile.site_key'))
+                    <div class="cf-turnstile mb-3" data-sitekey="{{ config('services.turnstile.site_key') }}"
+                        data-action="login"></div>
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                @endif
+                @error('cf-turnstile-response')
+                    <div class="alert alert-danger alert-dismissible text-danger" role="alert">
+                        {{ $message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                @enderror
                 {{-- <div class="mb-3 text-center">
                     <strong><x-input-error :messages="$errors->get('email')" class="mt-2" /></strong>
                     <strong><x-input-error :messages="$errors->get('password')" class="mt-2" /></strong>

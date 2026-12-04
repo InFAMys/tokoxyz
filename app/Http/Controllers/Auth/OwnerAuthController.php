@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,6 +16,10 @@ class OwnerAuthController extends Controller
 
     public function login(Request $request)
     {
+        $request->validate([
+            'cf-turnstile-response' => [new Turnstile('login', $request->ip())],
+        ]);
+
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required'],

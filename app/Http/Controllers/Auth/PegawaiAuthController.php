@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\Pegawai;
+use App\Rules\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 
 class PegawaiAuthController extends Controller
 {
@@ -18,6 +16,10 @@ class PegawaiAuthController extends Controller
 
     public function login(Request $request)
     {
+        $request->validate([
+            'cf-turnstile-response' => [new Turnstile('login', $request->ip())],
+        ]);
+
         $credentials = $request->validate([
             'username_pegawai' => ['required', 'string'],
             'password' => ['required'],
@@ -43,6 +45,4 @@ class PegawaiAuthController extends Controller
 
         return redirect()->route('pegawai.login');
     }
-
-
 }

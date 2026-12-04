@@ -71,6 +71,14 @@
                         </label>
                     @enderror
                 </div>
+                @if (config('services.turnstile.site_key'))
+                    <div class="cf-turnstile mb-3" data-sitekey="{{ config('services.turnstile.site_key') }}"
+                        data-action="register"></div>
+                    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                @endif
+                @error('cf-turnstile-response')
+                    <label class="form-label-pink text-danger">{{ $message }}</label>
+                @enderror
                 <button type="submit" class="btn btn-pink w-100 mb-2">
                     <i class="fa-solid fa-user-plus"></i> REGISTER
                 </button>
