@@ -25,3 +25,24 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# OS / editor noise
+desktop.ini
+*.code-workspace
+/.fleet
+/.history
+*.swp
+*.swo
+*~
+
+# backups / temp / merge leftovers
+*.bak
+*.bkp
+*.old
+*.old.*
+*.orig
+*.rej
+*.tmp
+*.temp
+*.dump
+*.sql.gz
