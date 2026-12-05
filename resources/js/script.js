@@ -442,6 +442,8 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         Number(document.getElementById("ongkir-raw").value || 0);
     const diskonRaw = () =>
         Number(document.getElementById("diskon-raw").value || 0);
+    const diskonOngkirRaw = () =>
+        Number(document.getElementById("diskon-ongkir-raw")?.value || 0);
     const diskonPersenLabel = document.getElementById("diskon-persen-label");
     const diskonLabel = document.getElementById("diskon-label");
     const setDiskonPersen = (persen) => {
@@ -462,13 +464,29 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
     };
 
     const refreshTotal = () => {
-        const total = Math.max(0, subtotalRaw() - diskonRaw() + ongkirRaw());
+        const total = Math.max(
+            0,
+            subtotalRaw() -
+                diskonRaw() +
+                ongkirRaw() -
+                diskonOngkirRaw(),
+        );
         document.getElementById("sum-subtotal").textContent =
             fmt(subtotalRaw());
         document.getElementById("sum-diskon").textContent =
             diskonRaw() > 0 ? "- " + fmt(diskonRaw()) : "-";
         document.getElementById("sum-ongkir").textContent =
             ongkirRaw() > 0 ? fmt(ongkirRaw()) : "-";
+        const rowOngkirDiskon = document.getElementById("row-diskon-ongkir");
+        if (rowOngkirDiskon) {
+            rowOngkirDiskon.style.display =
+                diskonOngkirRaw() > 0 ? "" : "none";
+        }
+        const sumOngkirDiskon = document.getElementById("sum-diskon-ongkir");
+        if (sumOngkirDiskon) {
+            sumOngkirDiskon.textContent =
+                diskonOngkirRaw() > 0 ? "- " + fmt(diskonOngkirRaw()) : "-";
+        }
         document.getElementById("sum-total").textContent = fmt(total);
     };
 
@@ -550,6 +568,12 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         const errEl = document.getElementById("shipping-error");
         if (errEl) errEl.style.display = "none";
         refreshTotal();
+
+        // Recompute ongkir-based discount with the newly chosen shipping cost.
+        const kode = document.getElementById("kode-diskon").value.trim();
+        if (kode && form._applyDiskon) {
+            form._applyDiskon(kode, Number(opt.dataset.cost || 0));
+        }
     });
 
     document.getElementById("terapkan-diskon").addEventListener("click", () => {
@@ -561,6 +585,8 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         const kode = input.value.trim();
         if (!kode) {
             document.getElementById("diskon-raw").value = memberDiskon();
+            const ogEl = document.getElementById("diskon-ongkir-raw");
+            if (ogEl) ogEl.value = 0;
             setMemberRow(true);
             info.innerHTML =
                 '<span class="text-danger">Masukkan kode diskon terlebih dahulu.</span>';
@@ -570,50 +596,63 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
 
         info.innerHTML = '<span class="text-muted">Memverifikasi…</span>';
 
-        fetch(diskonUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                "X-CSRF-TOKEN": csrf,
-            },
-            body: JSON.stringify({ kode_diskon: kode }),
-        })
-            .then((res) => {
-                const ct = res.headers.get("content-type") || "";
-                if (!ct.includes("application/json")) {
-                    throw new Error("Gagal memverifikasi diskon. Coba lagi.");
-                }
-                return res.json().then((data) => ({ ok: res.ok, data }));
+        const applyDiskon = (kode, ongkir) =>
+            fetch(diskonUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN": csrf,
+                },
+                body: JSON.stringify({ kode_diskon: kode, ongkir: ongkir }),
             })
-            .then(({ ok, data }) => {
-                if (!ok || !data.code)
-                    throw new Error(data.message || "Kode diskon tidak valid.");
-                document.getElementById("diskon-raw").value = data.nominal;
-                setMemberRow(false);
-                setDiskonPersen(data.persen);
-                setDiskonLabel(false);
-                document.getElementById("hapus-diskon").style.display = "";
-                info.innerHTML =
-                    '<span class="text-success">Diskon: ' +
-                    (data.persen ? data.persen + "% (" : "") +
-                    fmt(data.nominal) +
-                    (data.persen ? ")" : "") +
-                    "</span>";
-                refreshTotal();
-            })
-            .catch((err) => {
-                document.getElementById("diskon-raw").value = memberDiskon();
-                setMemberRow(true);
-                setDiskonPersen(memberDiskon() > 0 ? 10 : 0);
-                setDiskonLabel(memberDiskon() > 0);
-                document.getElementById("hapus-diskon").style.display = "none";
-                info.innerHTML =
-                    '<span class="text-danger">' +
-                    (err.message || "Gagal memverifikasi diskon.") +
-                    "</span>";
-                refreshTotal();
-            });
+                .then((res) => {
+                    const ct = res.headers.get("content-type") || "";
+                    if (!ct.includes("application/json")) {
+                        throw new Error("Gagal memverifikasi diskon. Coba lagi.");
+                    }
+                    return res.json().then((data) => ({ ok: res.ok, data }));
+                })
+                .then(({ ok, data }) => {
+                    if (!ok || !data.code)
+                        throw new Error(data.message || "Kode diskon tidak valid.");
+                    document.getElementById("diskon-raw").value =
+                        data.diskon_barang || 0;
+                    const ongkirDiskonEl =
+                        document.getElementById("diskon-ongkir-raw");
+                    if (ongkirDiskonEl)
+                        ongkirDiskonEl.value = data.diskon_ongkir || 0;
+                    setMemberRow(false);
+                    setDiskonPersen(data.persen);
+                    setDiskonLabel(false);
+                    document.getElementById("hapus-diskon").style.display = "";
+                    info.innerHTML =
+                        '<span class="text-success">Diskon ' +
+                        (data.target_label ? data.target_label : "") +
+                        (data.persen ? " " + data.persen + "%" : "") +
+                        ": " +
+                        fmt(data.nominal) +
+                        "</span>";
+                    refreshTotal();
+                })
+                .catch((err) => {
+                    document.getElementById("diskon-raw").value = memberDiskon();
+                    const ogEl = document.getElementById("diskon-ongkir-raw");
+                    if (ogEl) ogEl.value = 0;
+                    setMemberRow(true);
+                    setDiskonPersen(memberDiskon() > 0 ? 10 : 0);
+                    setDiskonLabel(memberDiskon() > 0);
+                    document.getElementById("hapus-diskon").style.display = "none";
+                    info.innerHTML =
+                        '<span class="text-danger">' +
+                        (err.message || "Gagal memverifikasi diskon.") +
+                        "</span>";
+                    refreshTotal();
+                });
+
+        // Expose so shipping selection can recompute ongkir-based discounts.
+        form._applyDiskon = applyDiskon;
+        applyDiskon(kode, ongkirRaw());
     });
 
     const hapusBtn = document.getElementById("hapus-diskon");
@@ -621,6 +660,8 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         hapusBtn.addEventListener("click", () => {
             document.getElementById("kode-diskon").value = "";
             document.getElementById("diskon-raw").value = memberDiskon();
+            const ogEl = document.getElementById("diskon-ongkir-raw");
+            if (ogEl) ogEl.value = 0;
             setMemberRow(true);
             setDiskonPersen(memberDiskon() > 0 ? 10 : 0);
             setDiskonLabel(memberDiskon() > 0);

@@ -16,9 +16,16 @@ class Diskon extends Model
 
     protected $table = 'diskons';
 
+    public const TARGETS = [
+        'barang' => 'Harga Barang',
+        'ongkir' => 'Ongkos Kirim',
+        'keduanya' => 'Barang + Ongkir',
+    ];
+
     protected $fillable = [
         'nama_diskon',
         'jumlah_diskon',
+        'target_diskon',
         'kode_diskon',
         'mulai_diskon',
         'akhir_diskon',
@@ -36,6 +43,30 @@ class Diskon extends Model
     public static function statusOptions(): array
     {
         return self::enumOptions('status_diskon');
+    }
+
+    /**
+     * Hitung nominal diskon berdasarkan target.
+     * Mengembalikan [diskon_barang, diskon_ongkir, total_diskon].
+     *
+     * @return array{0: float, 1: float, 2: float}
+     */
+    public static function breakdown(string $target, float $persen, float $subtotal, float $ongkir): array
+    {
+        $rate = max(0.0, min(100.0, $persen)) / 100;
+
+        $barang = in_array($target, ['barang', 'keduanya'], true)
+            ? round($subtotal * $rate, 2)
+            : 0.0;
+
+        $ongkirDiskon = in_array($target, ['ongkir', 'keduanya'], true)
+            ? round($ongkir * $rate, 2)
+            : 0.0;
+
+        $barang = min($barang, $subtotal);
+        $ongkirDiskon = min($ongkirDiskon, $ongkir);
+
+        return [$barang, $ongkirDiskon, round($barang + $ongkirDiskon, 2)];
     }
 
     protected static function enumOptions(string $column): array

@@ -25,7 +25,10 @@
                             @endif
                         </td>
                         <td data-label="Kode Diskon">{{ $ds->kode_diskon }}</td>
-                        <td data-label="Jumlah Diskon" class="text-center">{{ (int) $ds->jumlah_diskon }}%</td>
+                        <td data-label="Jumlah Diskon" class="text-center">
+                            {{ (int) $ds->jumlah_diskon }}%
+                            <div><small class="text-muted">{{ \App\Models\Diskon::TARGETS[$ds->target_diskon] ?? $ds->target_diskon }}</small></div>
+                        </td>
                         <td data-label="Periode">
                             <div class="d-flex flex-column flex-sm-row justify-content-center align-items-center gap-1">
                                 <span class="badge rounded-pill text-bg-success"

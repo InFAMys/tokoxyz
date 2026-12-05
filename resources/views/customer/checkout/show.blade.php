@@ -103,9 +103,15 @@
                     <span>Rp {{ number_format($checkout->subtotal, 0, ',', '.') }}</span>
                 </div>
                 <div class="summary-row">
-                    <span>{{ $checkout->member_diskon_nominal ? 'Diskon Member 10%' : 'Diskon' }}</span>
+                    <span>{{ $checkout->member_diskon_nominal ? 'Diskon Member 10%' : 'Diskon Barang' }}</span>
                     <span>- Rp {{ number_format($checkout->diskon_nominal, 0, ',', '.') }}</span>
                 </div>
+                @if ((float) $checkout->diskon_ongkir > 0)
+                    <div class="summary-row">
+                        <span>Diskon Ongkir</span>
+                        <span>- Rp {{ number_format($checkout->diskon_ongkir, 0, ',', '.') }}</span>
+                    </div>
+                @endif
                 <div class="summary-row">
                     <span>Ongkos Kirim</span>
                     <span>Rp {{ number_format($checkout->shipping_cost, 0, ',', '.') }}</span>

@@ -124,6 +124,10 @@
                             <span>Ongkos Kirim</span>
                             <span id="sum-ongkir">-</span>
                         </div>
+                        <div class="summary-row" id="row-diskon-ongkir" style="display:none;">
+                            <span>Diskon Ongkir</span>
+                            <span id="sum-diskon-ongkir" class="text-success">-</span>
+                        </div>
                         <div class="summary-row total">
                             <span>Total</span>
                             <span id="sum-total">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
@@ -134,6 +138,7 @@
                         <input type="hidden" id="subtotal-raw" value="{{ $subtotal }}">
                         <input type="hidden" id="ongkir-raw" value="0">
                         <input type="hidden" id="diskon-raw" value="{{ $memberDiskon }}">
+                        <input type="hidden" id="diskon-ongkir-raw" value="0">
                         <button type="submit" id="bayar-submit" class="btn btn-pink w-100 mt-3">
                             <i class="fa-solid fa-receipt"></i> Bayar Sekarang
                         </button>

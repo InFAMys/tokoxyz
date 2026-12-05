@@ -84,19 +84,29 @@ class CheckoutController extends Controller
     {
         $data = $request->validate([
             'kode_diskon' => ['required', 'string', 'max:10'],
+            'ongkir' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $subtotal = $this->sum($this->cartItems($this->cart()), 'subtotal');
+        $ongkir = (float) ($data['ongkir'] ?? 0);
 
         try {
-            [$kode, $nominal] = $this->verifyDiscount($subtotal, $data['kode_diskon']);
+            [$kode, $target, $diskonBarang, $diskonOngkir, $total] = $this->verifyDiscount($subtotal, $ongkir, $data['kode_diskon']);
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         $persen = Diskon::where('kode_diskon', $kode)->value('jumlah_diskon');
 
-        return response()->json(['code' => $kode, 'nominal' => $nominal, 'persen' => (int) $persen]);
+        return response()->json([
+            'code' => $kode,
+            'target' => $target,
+            'target_label' => Diskon::TARGETS[$target] ?? $target,
+            'persen' => (int) $persen,
+            'diskon_barang' => $diskonBarang,
+            'diskon_ongkir' => $diskonOngkir,
+            'nominal' => $total,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -126,21 +136,23 @@ class CheckoutController extends Controller
         // Re-query shipping cost server-side — never trust the client value.
         $shippingCost = $this->verifyShippingCost($alamat, (float) $data['shipping_cost'], $data['shipping_service']);
 
-        // Discount (percentage off subtotal, server-side).
-        // Kode diskon wins; member 10% applies only when no kode diskon is used.
+        // Discount (percentage, target = barang / ongkir / keduanya, server-side).
+        // Kode diskon wins; member 10% (barang only) applies only when no kode diskon is used.
         $customer = $this->customer();
         $memberNominal = $this->memberDiscount($customer, $subtotal);
-        [$kodeDiskon, $kodeNominal] = $this->verifyDiscount($subtotal, $data['kode_diskon'] ?? null);
+        [$kodeDiskon, , $kodeDiskonBarang, $kodeDiskonOngkir] =
+            $this->verifyDiscount($subtotal, $shippingCost, $data['kode_diskon'] ?? null);
         $useMember = $kodeDiskon === null && $memberNominal > 0;
-        $diskonNominal = $useMember ? $memberNominal : $kodeNominal;
+        $diskonNominal = $useMember ? $memberNominal : $kodeDiskonBarang;
+        $diskonOngkir = $useMember ? 0.0 : $kodeDiskonOngkir;
         $memberDiskonNominal = $useMember ? $memberNominal : null;
 
-        $totalAmount = max(0, round($subtotal - $diskonNominal + $shippingCost, 2));
+        $totalAmount = max(0, round($subtotal - $diskonNominal + $shippingCost - $diskonOngkir, 2));
 
         try {
             $checkout = DB::transaction(function () use (
                 $customer, $alamat, $items, $subtotal, $beratTotal,
-                $shippingCost, $data, $kodeDiskon, $diskonNominal, $memberDiskonNominal, $totalAmount
+                $shippingCost, $data, $kodeDiskon, $diskonNominal, $diskonOngkir, $memberDiskonNominal, $totalAmount
             ) {
                 $checkout = Checkout::create([
                     'id_cst' => $customer->id_cst,
@@ -152,6 +164,7 @@ class CheckoutController extends Controller
                     'subtotal' => $subtotal,
                     'diskon_nominal' => $diskonNominal,
                     'member_diskon_nominal' => $memberDiskonNominal,
+                    'diskon_ongkir' => $diskonOngkir,
                     'shipping_cost' => $shippingCost,
                     'total_amount' => $totalAmount,
                     'berat_total' => $beratTotal,
@@ -185,7 +198,7 @@ class CheckoutController extends Controller
 
                 if ($totalAmount > 0) {
                     $checkout->update([
-                        'snap_token' => $this->midtrans->createSnapToken($this->snapPayload($checkout, $items, $shippingCost, $diskonNominal)),
+                        'snap_token' => $this->midtrans->createSnapToken($this->snapPayload($checkout, $items, $shippingCost, $diskonNominal, $diskonOngkir)),
                     ]);
                 }
 
@@ -456,11 +469,11 @@ class CheckoutController extends Controller
         return (float) $match['cost'];
     }
 
-    /** @return array{0: string|null, 1: float} */
-    protected function verifyDiscount(float $subtotal, ?string $kodeDiskon): array
+    /** @return array{0: string|null, 1: string, 2: float, 3: float, 4: float} */
+    protected function verifyDiscount(float $subtotal, float $ongkir, ?string $kodeDiskon): array
     {
         if ($kodeDiskon === null || trim($kodeDiskon) === '') {
-            return [null, 0.0];
+            return [null, 'barang', 0.0, 0.0, 0.0];
         }
 
         $diskon = Diskon::where('kode_diskon', trim($kodeDiskon))
@@ -473,9 +486,15 @@ class CheckoutController extends Controller
             throw new RuntimeException('Kode diskon tidak valid atau kadaluarsa.');
         }
 
-        $nominal = round($subtotal * ((float) $diskon->jumlah_diskon / 100), 2);
+        $target = $diskon->target_diskon ?: 'barang';
+        [$diskonBarang, $diskonOngkir, $total] = Diskon::breakdown(
+            $target,
+            (float) $diskon->jumlah_diskon,
+            $subtotal,
+            $ongkir,
+        );
 
-        return [$diskon->kode_diskon, min($nominal, $subtotal)];
+        return [$diskon->kode_diskon, $target, $diskonBarang, $diskonOngkir, $total];
     }
 
     protected function memberDiscount(Customer $customer, float $subtotal): float
@@ -488,7 +507,7 @@ class CheckoutController extends Controller
     }
 
     /** @return array<string, mixed> */
-    protected function snapPayload(Checkout $checkout, array $items, float $shippingCost, float $diskonNominal): array
+    protected function snapPayload(Checkout $checkout, array $items, float $shippingCost, float $diskonNominal, float $diskonOngkir = 0.0): array
     {
         $itemDetails = [];
 
@@ -507,6 +526,15 @@ class CheckoutController extends Controller
                 'price' => (int) round($shippingCost),
                 'quantity' => 1,
                 'name' => 'Ongkir J&T '.$checkout->shipping_service,
+            ];
+        }
+
+        if ($diskonOngkir > 0) {
+            $itemDetails[] = [
+                'id' => 'DISCOUNT_SHIPPING',
+                'price' => -(int) round($diskonOngkir),
+                'quantity' => 1,
+                'name' => 'Diskon Ongkir',
             ];
         }
 

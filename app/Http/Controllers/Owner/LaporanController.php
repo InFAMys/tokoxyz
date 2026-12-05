@@ -60,7 +60,7 @@ class LaporanController extends Controller
             'avgOrder' => $count > 0 ? round($revenue / $count, 2) : 0.0,
             'itemsSold' => (int) $sales->flatMap->items->sum('jumlah_barang'),
             'preorderOrders' => $preorderOrders,
-            'discountsGiven' => (float) $sales->sum('diskon_nominal'),
+            'discountsGiven' => (float) $sales->sum('diskon_nominal') + (float) $sales->sum('diskon_ongkir'),
         ];
     }
 

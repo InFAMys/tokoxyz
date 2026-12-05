@@ -40,6 +40,21 @@
                     @enderror
                 </div>
                 <div class="mb-2">
+                    <label for="target_diskon" class="form-label-pink">Target Diskon</label>
+                    <select id="target_diskon" name="target_diskon" class="form-select form-control-pink" required>
+                        @foreach (\App\Models\Diskon::TARGETS as $value => $label)
+                            <option value="{{ $value }}" @selected(old('target_diskon', 'barang') === $value)>
+                                {{ $label }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('target_diskon')
+                        <label for="target_diskon" class="form-label-pink text-danger">
+                            {{ $message }}
+                        </label>
+                    @enderror
+                </div>
+                <div class="mb-2">
                     <label for="kode_diskon" class="form-label-pink">Kode Diskon</label>
                     <input id='kode_diskon' name="kode_diskon" type="text" class="form-control form-control-pink"
                         value="{{ old('kode_diskon') }}" placeholder="Kode Diskon" maxlength="10"
