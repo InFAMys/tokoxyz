@@ -513,7 +513,14 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         }
     });
 
-    document.getElementById("cek-ongkir").addEventListener("click", () => {
+    const resetShippingSelection = () => {
+        document.getElementById("shipping-service").value = "";
+        document.getElementById("shipping-cost").value = "";
+        document.getElementById("ongkir-raw").value = 0;
+        refreshTotal();
+    };
+
+    const loadShippingOptions = () => {
         const id = selectedAddress();
         const box = document.getElementById("shipping-options");
         if (!id) {
@@ -525,6 +532,7 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
             '<span class="text-muted">Mengecek Ongkos Kirim…</span>';
         const csrf = form.querySelector("input[name='_token']")?.value || "";
         const rateUrl = form.dataset.rateUrl || "";
+        const reqId = id;
         fetch(rateUrl, {
             method: "POST",
             headers: {
@@ -535,6 +543,8 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
         })
             .then((res) => res.json())
             .then((data) => {
+                // Ignore stale response if the address changed meanwhile.
+                if (selectedAddress() !== reqId) return;
                 if (!data.options)
                     throw new Error(data.message || "Tidak ada ongkir");
                 box.innerHTML = "";
@@ -550,14 +560,36 @@ document.querySelectorAll("textarea[required]").forEach((ta) => {
                         `<strong class="text-nowrap">${fmt(o.cost)}</strong>`;
                     box.appendChild(el);
                 });
+                // Auto-select the cheapest option so no extra click is needed.
+                box.querySelector(".ship-opt")?.click();
             })
             .catch((err) => {
+                if (selectedAddress() !== reqId) return;
                 box.innerHTML =
                     '<span class="text-danger">' +
                     (err.message || "Gagal memuat ongkir.") +
                     "</span>";
             });
+    };
+
+    document.getElementById("cek-ongkir").addEventListener("click", () => {
+        resetShippingSelection();
+        loadShippingOptions();
     });
+
+    // Check ongkir automatically whenever the chosen address changes.
+    const addressInputs = form.querySelectorAll("input[name='id_alamat']");
+    addressInputs.forEach((input) => {
+        input.addEventListener("change", () => {
+            resetShippingSelection();
+            loadShippingOptions();
+        });
+    });
+
+    // Auto-load for the address already selected on page load.
+    if (selectedAddress()) {
+        loadShippingOptions();
+    }
 
     document.addEventListener("click", (e) => {
         const opt = e.target.closest(".ship-opt");

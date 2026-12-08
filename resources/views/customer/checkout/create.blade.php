@@ -61,7 +61,7 @@
                         </div>
                         <div id="shipping-error" class="text-danger small mb-1" style="display:none;"></div>
                         <div id="shipping-options" class="mb-2 text-muted">
-                            Pilih alamat lalu klik "Cek Ongkos Kirim".
+                            Pilih alamat untuk mengecek ongkos kirim otomatis.
                         </div>
                     </div>
 
