@@ -55,8 +55,8 @@
                     <div class="card-pink p-3 mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <div class="form-label-pink mb-0">Pengiriman (J&T)</div>
-                            <button type="button" id="cek-ongkir" class="btn btn-pink btn-sm">
-                                <i class="fa-solid fa-truck-fast"></i> Cek Ongkos Kirim
+                            <button type="button" id="cek-ongkir" class="btn btn-pink-outline btn-sm">
+                                <i class="fa-solid fa-rotate"></i> Muat Ulang Ongkir
                             </button>
                         </div>
                         <div id="shipping-error" class="text-danger small mb-1" style="display:none;"></div>
