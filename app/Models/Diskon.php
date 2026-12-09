@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -43,6 +44,16 @@ class Diskon extends Model
     public static function statusOptions(): array
     {
         return self::enumOptions('status_diskon');
+    }
+
+    /**
+     * Diskon yang benar-benar bisa dipakai: status aktif dan dalam rentang tanggal.
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('status_diskon', 'aktif')
+            ->where('mulai_diskon', '<=', now())
+            ->where('akhir_diskon', '>=', now());
     }
 
     /**

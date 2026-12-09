@@ -477,9 +477,7 @@ class CheckoutController extends Controller
         }
 
         $diskon = Diskon::where('kode_diskon', trim($kodeDiskon))
-            ->where('status_diskon', 'aktif')
-            ->where('mulai_diskon', '<=', now())
-            ->where('akhir_diskon', '>=', now())
+            ->active()
             ->first();
 
         if (! $diskon) {

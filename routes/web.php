@@ -56,7 +56,7 @@ Route::prefix('owner')->name('owner.')->group(function () {
         Route::get('dashboard', function () {
             $stats = LaporanController::monthlySummary();
             $totalPegawai = Pegawai::count();
-            $activeDiskons = Diskon::where('status_diskon', 'aktif')->count();
+            $activeDiskons = Diskon::active()->count();
             $failedRefunds = Checkout::with('items')
                 ->whereNotNull('refund_failed_at')
                 ->latest('id_checkout')
