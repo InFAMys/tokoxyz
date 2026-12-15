@@ -1,13 +1,31 @@
 <?php
 
+use App\Models\Barang;
+use App\Models\Brand;
 use App\Models\Customer;
 use App\Models\Diskon;
+use App\Models\Kategori;
 use App\Models\Keranjang;
 use App\Models\Varian;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+
+uses(RefreshDatabase::class);
+
+function diskCustomer(): Customer
+{
+    return Customer::create([
+        'nama' => 'Disc Test',
+        'username' => 'disctest',
+        'email' => 'disctest@example.com',
+        'no_telp' => '08123400099',
+        'password' => Hash::make('password123'),
+    ]);
+}
 
 it('returns 422 json for empty kode when Accept json', function () {
-    $customer = Customer::query()->first();
+    $customer = diskCustomer();
     Auth::guard('customer')->login($customer);
 
     $this->withHeader('Accept', 'application/json')
@@ -17,7 +35,7 @@ it('returns 422 json for empty kode when Accept json', function () {
 });
 
 it('returns 302 redirect for empty kode without Accept', function () {
-    $customer = Customer::query()->first();
+    $customer = diskCustomer();
     Auth::guard('customer')->login($customer);
 
     $this->post(route('checkout.diskon'), ['kode_diskon' => ''])
@@ -35,18 +53,33 @@ it('caps discount at subtotal/ongkir', function () {
 });
 
 it('preview returns barang/ongkir/nominal for each target', function () {
-    $customer = Customer::updateOrCreate(
-        ['email' => 'disctest@example.com'],
-        ['nama' => 'Disc Test', 'username' => 'disctest', 'no_telp' => '08123400099', 'password' => Hash::make('password123')]
-    );
+    $customer = diskCustomer();
 
-    $varian = Varian::whereNotNull('stok_varian')->where('stok_varian', '>', 0)->first();
-    Keranjang::where('id_cst', $customer->id_cst)->delete();
+    $brand = Brand::create(['nama_brand' => 'Brand Test', 'logo' => 'brands/test.png']);
+    $kategori = Kategori::create(['nama_kategori' => 'Kategori Test']);
+    $barang = Barang::factory()->create([
+        'id_brand' => $brand->id_brand,
+        'id_kategori' => $kategori->id_kategori,
+        'harga' => 100000,
+        'berat' => 1.0,
+        'stok' => 10,
+        'status' => 'Ditampilkan',
+        'preorder' => 'Tidak Tersedia',
+    ]);
+    $varian = Varian::create([
+        'id_barang' => $barang->id_barang,
+        'nama_varian' => 'Ukuran',
+        'varian' => 'M',
+        'harga_varian' => 100000,
+        'stok_varian' => 10,
+    ]);
+
     Keranjang::create([
         'id_cst' => $customer->id_cst,
         'id_barang' => $varian->id_barang,
         'id_varian' => $varian->id_varian,
         'jumlah_barang' => 1,
+        'harga_saat_ditambah' => 100000,
     ]);
 
     Diskon::updateOrCreate(['kode_diskon' => 'TSTKDU'], [
@@ -64,8 +97,4 @@ it('preview returns barang/ongkir/nominal for each target', function () {
     expect($r['target'])->toBe('keduanya')
         ->and($r)->toHaveKeys(['diskon_barang', 'diskon_ongkir', 'nominal'])
         ->and((float) $r['diskon_ongkir'])->toBeGreaterThan(0);
-
-    Keranjang::where('id_cst', $customer->id_cst)->delete();
-    Customer::where('id_cst', $customer->id_cst)->delete();
-    Diskon::where('kode_diskon', 'TSTKDU')->forceDelete();
 });

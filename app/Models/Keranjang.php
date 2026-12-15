@@ -18,6 +18,7 @@ class Keranjang extends Model
         'id_barang',
         'id_varian',
         'jumlah_barang',
+        'harga_saat_ditambah',
     ];
 
     protected $attributes = [
@@ -28,7 +29,28 @@ class Keranjang extends Model
     {
         return [
             'jumlah_barang' => 'integer',
+            'harga_saat_ditambah' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Harga satuan terkini dari barang/varian (live, bisa berbeda dari snapshot).
+     */
+    public function hargaSekarang(): float
+    {
+        return (float) ($this->ukuran?->harga_varian ?? $this->barang->harga);
+    }
+
+    /**
+     * True bila harga berubah sejak barang ditambahkan ke keranjang.
+     */
+    public function hargaBerubah(): bool
+    {
+        if ($this->harga_saat_ditambah === null || ! $this->barang) {
+            return false;
+        }
+
+        return (float) $this->harga_saat_ditambah !== $this->hargaSekarang();
     }
 
     public function customer(): BelongsTo

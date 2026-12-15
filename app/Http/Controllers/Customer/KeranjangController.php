@@ -94,6 +94,7 @@ class KeranjangController extends Controller
                 'id_barang' => $barang->id_barang,
                 'id_varian' => $ukuran?->id_varian,
                 'jumlah_barang' => $jumlahBarang,
+                'harga_saat_ditambah' => $ukuran?->harga_varian ?? $barang->harga,
             ]);
         }
 

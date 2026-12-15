@@ -117,9 +117,19 @@
 
                 <div class="col-md-2">
                     <div class="small text-muted">Harga</div>
-                    <div class="fw-semibold text-pink">
-                        {{ $isAvailable ? 'Rp ' . number_format($item->ukuran?->harga_varian ?? $barang->harga, 0, ',', '.') : '-' }}
-                    </div>
+                    @if ($isAvailable)
+                        @if ($item->hargaBerubah())
+                            <div class="fw-semibold text-pink">Rp {{ number_format($item->hargaSekarang(), 0, ',', '.') }}</div>
+                            <div class="small text-muted text-decoration-line-through">
+                                Rp {{ number_format((float) $item->harga_saat_ditambah, 0, ',', '.') }}
+                            </div>
+                            <div class="small text-danger">Harga telah berubah</div>
+                        @else
+                            <div class="fw-semibold text-pink">Rp {{ number_format($item->hargaSekarang(), 0, ',', '.') }}</div>
+                        @endif
+                    @else
+                        <div class="fw-semibold text-pink">-</div>
+                    @endif
                 </div>
 
                 <div class="col-md-2">
