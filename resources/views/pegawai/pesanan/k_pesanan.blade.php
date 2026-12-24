@@ -66,7 +66,7 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td data-label="Pemroses">{{ $po->pegawai?->nama_pegawai ?? '-' }}</td>
+                                    <td data-label="Pemroses">{{ $po->pegawai?->nama_pegawai ?? '-' }}@if ($po->pegawai?->trashed()) <span class="fst-italic">(dihapus)</span>@endif</td>
                                     <td data-label="Aksi" class="mobile-card-actions">
                                         <a href="{{ route('pegawai.detailpesanan', $po->id_checkout) }}"
                                             class="btn btn-edit-outline btn-sm">

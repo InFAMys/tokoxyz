@@ -153,9 +153,7 @@ class KelolaDiskonController extends Controller
 
     public function deleteDiskon($id)
     {
-        Diskon::where('id_diskon', $id)->first()->delete();
-
-        // //// Pegawai::where('id', $id)->forceDelete();        // Delete Permanently
+        Diskon::where('id_diskon', $id)->firstOrFail()->delete();
 
         return back()->with('delStatus', 'Diskon Berhasil Di Hapus!');
     }

@@ -55,7 +55,11 @@
                     <div>{{ $checkout->customer_name }} · {{ $checkout->customer_telp }}</div>
                     <div class="small text-muted">{{ $checkout->customer_email }}</div>
                     @if ($checkout->pegawai)
-                        <div class="small text-muted mt-1">Diproses oleh: {{ $checkout->pegawai->nama_pegawai }}</div>
+                        <div class="small text-muted mt-1">Diproses oleh: {{ $checkout->pegawai->nama_pegawai }}
+                            @if ($checkout->pegawai->trashed())
+                                <span class="fst-italic">(akun sudah dihapus)</span>
+                            @endif
+                        </div>
                     @endif
                 </div>
 

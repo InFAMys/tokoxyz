@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Models\Checkout;
 use App\Models\Pegawai;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -39,7 +40,7 @@ class KelolaPegawaiController extends Controller
             'nama_pegawai' => ['required', 'string', 'max:255'],
             'username_pegawai' => [
                 'required', 'string', 'min:3', 'max:255', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/',
-                Rule::unique('pegawais', 'username_pegawai'),
+                Rule::unique('pegawais', 'username_pegawai')->whereNull('deleted_at'),
             ],
             'password' => ['required', 'string', 'min:8'],
             'akses' => ['required', 'in:pesanan,inventaris'],
@@ -91,13 +92,13 @@ class KelolaPegawaiController extends Controller
                 'nama_pegawai' => ['required', 'string', 'max:255'],
                 'username_pegawai' => [
                     'required', 'string', 'min:3', 'max:255', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/',
-                    Rule::unique('pegawais', 'username_pegawai')->ignore($pegawai->id),
+                    Rule::unique('pegawais', 'username_pegawai')->ignore($pegawai->id_pegawai, 'id_pegawai')->whereNull('deleted_at'),
                 ],
                 'password' => ['nullable', 'string', 'min:8'],
                 'akses' => ['required', 'in:pesanan,inventaris'],
             ],
                 [
-                'username_pegawai.regex' => 'Username tidak boleh diawali dengan garis bawah (_) atau tanda hubung (-).',
+                    'username_pegawai.regex' => 'Username tidak boleh diawali dengan garis bawah (_) atau tanda hubung (-).',
 
                 ]);
         }
@@ -117,9 +118,19 @@ class KelolaPegawaiController extends Controller
 
     public function deletePegawai($id)
     {
-        Pegawai::where('id_pegawai', $id)->delete();
+        $pegawai = Pegawai::where('id_pegawai', $id)->firstOrFail();
 
-        // //// Pegawai::where('id', $id)->forceDelete();        // Delete Permanently
+        $activeOrders = Checkout::where('id_pegawai', $id)
+            ->whereIn('status', ['pending', 'paid', 'processed', 'shipping', 'delivered', 'cancel_pending'])
+            ->exists();
+
+        if ($activeOrders) {
+            return back()->withErrors([
+                'pegawai' => 'Akun tidak bisa dihapus: masih memproses pesanan aktif. Selesaikan atau alihkan pesanan tersebut dulu.',
+            ]);
+        }
+
+        $pegawai->delete();
 
         return back()->with('delStatus', 'Akun Pegawai Berhasil Di Hapus!');
     }

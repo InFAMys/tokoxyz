@@ -22,17 +22,17 @@ class PegawaiController extends Controller
     {
         /** @var Pegawai $pegawai */
         $pegawai = Auth::guard('pegawai')->user();
- 
+
         $data = $request->validate([
             'nama_pegawai' => [
                 'string', 'max:255', 'required',
             ],
         ]);
- 
+
         $pegawai->nama_pegawai = $data['nama_pegawai'];
- 
+
         $pegawai->save();
- 
+
         return back()->with('nstatus', 'Nama Berhasil Diubah!');
     }
 
@@ -44,18 +44,18 @@ class PegawaiController extends Controller
         $data = $request->validate([
             'username_pegawai' => [
                 'string', 'min:3', 'max:255', 'required', 'regex:/^[A-Za-z0-9][A-Za-z0-9_-]*$/',
-                Rule::unique('pegawais', 'username_pegawai')->ignore($pegawai->id),
+                Rule::unique('pegawais', 'username_pegawai')->ignore($pegawai->id_pegawai, 'id_pegawai')->whereNull('deleted_at'),
             ],
         ],
-        [
-            'username_pegawai.unique' => 'Username ' . $request->input('username_pegawai') . ' Sudah Dipakai!', 
-            'username_pegawai.regex' => 'Username tidak boleh diawali dengan garis bawah (_) atau tanda hubung (-).', 
-        ]);
- 
+            [
+                'username_pegawai.unique' => 'Username '.$request->input('username_pegawai').' Sudah Dipakai!',
+                'username_pegawai.regex' => 'Username tidak boleh diawali dengan garis bawah (_) atau tanda hubung (-).',
+            ]);
+
         $pegawai->username_pegawai = $data['username_pegawai'];
- 
+
         $pegawai->save();
- 
+
         return back()->with('ustatus', 'Username Berhasil Diubah!');
     }
 
@@ -63,7 +63,7 @@ class PegawaiController extends Controller
     {
         /** @var Pegawai $pegawai */
         $pegawai = Auth::guard('pegawai')->user();
- 
+
         $data = $request->validate([
             // Only required if they're actually trying to set a new password.
             'current_password' => ['required_with:password', 'string'],
@@ -71,7 +71,7 @@ class PegawaiController extends Controller
         ], [
             'current_password.required_with' => 'Masukan password sekarang untuk merubah password!',
         ]);
- 
+
         // If they filled in a new password, verify the old one matches
         // what's actually stored before touching anything.
         if (! empty($data['password'])) {
@@ -85,13 +85,13 @@ class PegawaiController extends Controller
             }
 
         }
- 
+
         if (! empty($data['password'])) {
             $pegawai->password = Hash::make($data['password']);
         }
- 
+
         $pegawai->save();
- 
+
         return back()->with('pstatus', 'Password Berhasil Diubah!');
     }
 }

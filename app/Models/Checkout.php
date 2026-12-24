@@ -67,9 +67,13 @@ class Checkout extends Model
         return $this->belongsTo(Customer::class, 'id_cst', 'id_cst');
     }
 
+    /**
+     * Processor is a historical fact: keep resolving soft-deleted pegawai so
+     * old orders still show who handled them (and never null-deref in views).
+     */
     public function pegawai(): BelongsTo
     {
-        return $this->belongsTo(Pegawai::class, 'id_pegawai', 'id_pegawai');
+        return $this->belongsTo(Pegawai::class, 'id_pegawai', 'id_pegawai')->withTrashed();
     }
 
     public function alamat(): BelongsTo
